@@ -5,5 +5,5 @@
 //          Bila apiKey kosong, game memakai mode lama tanpa login (aturan database terbuka, TIDAK AMAN).
 window.RQ_FIREBASE = {
   url: 'https://ratio-quest-default-rtdb.asia-southeast1.firebasedatabase.app',
-  apiKey: 'AIzaSyB2KthwZcrx3aMUuB7Eg2VtBbNrx2QHRcg'
+  apiKey: 'AIzaSyCETY3_aO_prM0gFuE9Hj6ptF8197UeMak'
 };

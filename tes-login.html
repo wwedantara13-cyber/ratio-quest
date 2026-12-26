@@ -5,7 +5,7 @@
 <body style="font:15px system-ui,sans-serif;max-width:720px;margin:16px auto;padding:0 12px">
 <h2>Tes login Firebase (diagnosis)</h2>
 <p>Unggah file ini ke folder yang sama dengan <code>index.html</code>, buka lewat alamat hosting Anda, isi email dan password guru, lalu tekan tombol. Salin seluruh hasilnya dan kirim ke saya. Password tidak ditampilkan.</p>
-<p><input id="e" type="email" placeholder="Email guru" style="padding:8px;width:260px"> <input id="p" type="password" placeholder="Password" style="padding:8px;width:200px"> <button id="go" style="padding:8px 14px">Jalankan tes</button></p>
+<p><input id="k" placeholder="API key (boleh ditempel di sini)" style="padding:8px;width:330px"><br><br><input id="e" type="email" placeholder="Email guru" style="padding:8px;width:260px"> <input id="p" type="password" placeholder="Password" style="padding:8px;width:200px"> <button id="go" style="padding:8px 14px">Jalankan tes</button></p>
 <pre id="o" style="white-space:pre-wrap;word-break:break-word;background:#f4f4f4;padding:10px;border-radius:6px;min-height:80px"></pre>
 <script>
 var C=window.RQ_FIREBASE||{},K=C.apiKey||'',B=String(C.url||'').replace(/\/+$/,''),o=document.getElementById('o');
@@ -21,8 +21,12 @@ function hint(j){var s=JSON.stringify(j||'').toUpperCase();
  if(/INVALID_LOGIN_CREDENTIALS|EMAIL_NOT_FOUND|INVALID_PASSWORD/.test(s))return 'Email atau password tidak cocok dengan akun di Authentication, tab Users.';
  if(/PERMISSION_DENIED/.test(s))return 'Izin ditolak oleh Google Cloud untuk proyek atau API ini. Lihat bagian "details" dan "message" pada hasil di atas.';
  return 'Tidak dikenali. Kirim seluruh hasil ke saya.'}
+document.getElementById('k').value=K;
 document.getElementById('go').onclick=async function(){
- o.textContent='Alamat halaman: '+location.origin+'\nDatabase: '+B+'\napiKey: '+(K?K.slice(0,8)+'...'+K.slice(-4)+' (panjang '+K.length+')':'KOSONG')+'\n';
+ K=document.getElementById('k').value.trim();
+ var srv='';try{var rr=await fetch('firebase-config.js?t='+Date.now(),{cache:'no-store'}),tt=await rr.text(),mm=tt.match(/apiKey\s*:\s*'([^']+)'/);srv=mm?mm[1].slice(0,8)+'...'+mm[1].slice(-4):'(tidak ditemukan)'}catch(e){srv='(gagal dibaca)'}
+ o.textContent='apiKey di berkas firebase-config.js yang ada di server sekarang: '+srv+'\n';
+ o.textContent+='Alamat halaman: '+location.href+'\nDatabase: '+B+'\napiKey yang dipakai tes ini: '+(K?K.slice(0,8)+'...'+K.slice(-4)+' (panjang '+K.length+')':'KOSONG')+'\n';
  if(!K){log('Berhenti','apiKey kosong di firebase-config.js');return}
  var a=await call('1 login anonim (siswa)','https://identitytoolkit.googleapis.com/v1/accounts:signUp?key='+K,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({returnSecureToken:true})});
  log('Petunjuk 1',a.ok?'Berhasil.':hint(a.j));

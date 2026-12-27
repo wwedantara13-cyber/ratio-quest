@@ -42,7 +42,7 @@
     code=String(code).replace(/[^a-z0-9_.-]/gi,'').slice(0,40);
     if(SECURE)await init();
     var ME=SECURE?AUTH.uid:(Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4));
-    var root='/rooms/'+code,R={l:{},s:{},m:{}},H={},peerCbs=[],seen={},off=0,lastL=0,lastSS='',myL=null,myS=null,tL=null,cleaned=false,closed=false,es=null,ivs=[],reTimer=null;
+    var root='/rooms/'+code,R={l:{},s:{},m:{}},H={},peerCbs=[],seen={},off=0,lastL=0,lastSS='',sentL=null,myL=null,myS=null,tL=null,cleaned=false,closed=false,es=null,ivs=[],reTimer=null;
     var nowS=function(){return Date.now()+off};
     if(SECURE&&AUTH.teacher){await rq('PUT',root+'/meta',{open:true,by:ME,ts:{'.sv':'timestamp'}})}
     var first;
@@ -56,12 +56,15 @@
       Object.keys(R.l||{}).forEach(function(id){var l=R.l[id];if(id!==ME&&l&&+l.ts&&now-l.ts>600000){rq('DELETE',root+'/l/'+id).catch(function(){});rq('DELETE',root+'/s/'+id).catch(function(){})}})}
     async function openES(){var t=SECURE?await tok():null;if(closed)return;if(es){try{es.close()}catch(e){}}
       es=new EventSource(base+root+'.json'+(t?'?auth='+encodeURIComponent(t):''));
-      ['put','patch'].forEach(function(ty){es.addEventListener(ty,function(e){try{var d=JSON.parse(e.data);applyDeep(R,ty,d);var p0=String(d.path||'/').split('/').filter(Boolean)[0];if(!p0||p0==='m')deliver();fire();if(!p0)setTimeout(cleanup,1500)}catch(x){}})});
+      ['put','patch'].forEach(function(ty){es.addEventListener(ty,function(e){try{var d=JSON.parse(e.data);applyDeep(R,ty,d);if(ty==='put'&&d.data==null&&(d.path==='/'||d.path==='/l'||d.path==='/l/'+ME))sentL=null;var p0=String(d.path||'/').split('/').filter(Boolean)[0];if(!p0||p0==='m')deliver();fire();if(!p0)setTimeout(cleanup,1500)}catch(x){}})});
       es.addEventListener('auth_revoked',function(){reopen()});
       es.onerror=function(){if(es&&es.readyState===2)reopen()}}
     function reopen(){if(closed||reTimer)return;reTimer=setTimeout(function(){reTimer=null;openES().catch(function(){reopen()})},1500)}
     openES().catch(function(){reopen()});
-    function sendL(){if(!myL||closed)return Promise.resolve();lastL=Date.now();return rq('PUT',root+'/l/'+ME,Object.assign({ts:{'.sv':'timestamp'}},myL)).catch(function(){})}
+    function sendL(){if(!myL||closed)return Promise.resolve();lastL=Date.now();
+      if(!sentL){sentL=Object.assign({},myL);return rq('PUT',root+'/l/'+ME,Object.assign({ts:{'.sv':'timestamp'}},myL)).catch(function(){sentL=null})}
+      var d={ts:{'.sv':'timestamp'}};for(var k in myL){if(k==='f')continue;if(JSON.stringify(myL[k])!==JSON.stringify(sentL[k])){d[k]=myL[k];sentL[k]=myL[k]}}
+      return rq('PATCH',root+'/l/'+ME,d).catch(function(){sentL=null})}
     ivs.push(setInterval(fire,5000));
     ivs.push(setInterval(function(){sendL();if(myS&&!closed&&!(R.s&&R.s[ME]))rq('PUT',root+'/s/'+ME,myS).catch(function(){})},10000));
     if(SECURE)ivs.push(setInterval(reopen,40*60000));
@@ -71,7 +74,7 @@
       peers:function(){var now=nowS(),out=[],L=R.l||{},S=R.s||{};Object.keys(L).forEach(function(id){var l=L[id];if(!l||!l.n)return;if(id!==ME&&now-(+l.ts||0)>35000)return;out.push({peer:id,kind:'viewer',sameTab:id===ME,presence:Object.assign({},S[id]||{},l)})});return out},
       presence:function(o){var l={},s={};for(var k in o)(LIGHT.indexOf(k)>=0?l:s)[k]=o[k];myL=l;myS=s;R.l=R.l||{};R.s=R.s||{};R.l[ME]=Object.assign({ts:nowS()},l);R.s[ME]=s;fire();
         var ps=[],js=JSON.stringify(s);if(js!==lastSS){lastSS=js;ps.push(rq('PUT',root+'/s/'+ME,s))}
-        var gap=Date.now()-lastL;if(gap>=600)ps.push(sendL());else{clearTimeout(tL);tL=setTimeout(sendL,600-gap)}
+        var gap=Date.now()-lastL;if(gap>=450)ps.push(sendL());else{clearTimeout(tL);tL=setTimeout(sendL,450-gap)}
         return Promise.all(ps)},
       emit:function(topic,data){return rq('POST',root+'/m/'+topic,{from:ME,t:{'.sv':'timestamp'},data:data}).then(function(r){if(r&&r.name)setTimeout(function(){rq('DELETE',root+'/m/'+topic+'/'+r.name).catch(function(){})},20000);return r})},
       clear:function(){return rq('DELETE',root)},
